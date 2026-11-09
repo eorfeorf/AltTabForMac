@@ -1,0 +1,214 @@
+import AppKit
+import ApplicationServices
+import ServiceManagement
+
+func L(_ japanese: String, _ english: String) -> String {
+    Locale.preferredLanguages.first?.hasPrefix("ja") == true ? japanese : english
+}
+
+final class ActionButton: NSButton {
+    var actionBlock: (() -> Void)?
+    convenience init(_ title: String, action: @escaping () -> Void) {
+        self.init(title: title, target: nil, action: nil)
+        target = self
+        self.action = #selector(invoke)
+        bezelStyle = .rounded
+        actionBlock = action
+    }
+    @objc private func invoke() { actionBlock?() }
+}
+
+@MainActor
+final class SettingsWindow: NSWindowController {
+    private let accessibilityStatus = NSTextField(labelWithString: "")
+    private let screenStatus = NSTextField(labelWithString: "")
+    private let engineStatus = NSTextField(labelWithString: "")
+    private var refreshTimer: Timer?
+    var onPermissionsChanged: (() -> Void)?
+    var onPreferencesChanged: (() -> Void)?
+    var keyboardIsRunning: (() -> Bool)?
+
+    init() {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 704),
+                              styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        window.title = L("AltTabForMac の設定", "AltTabForMac Settings")
+        window.isReleasedWhenClosed = false
+        window.center()
+        super.init(window: window)
+        buildContent()
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func show() {
+        updateStatus()
+        showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+        refreshTimer?.invalidate()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.window?.isVisible == true else { return }
+                self.onPermissionsChanged?()
+                self.updateStatus()
+            }
+        }
+    }
+
+    private func label(_ text: String, size: CGFloat = 13, color: NSColor = .labelColor, bold: Bool = false) -> NSTextField {
+        let field = NSTextField(wrappingLabelWithString: text)
+        field.font = bold ? .systemFont(ofSize: size, weight: .semibold) : .systemFont(ofSize: size)
+        field.textColor = color
+        return field
+    }
+
+    private func line() -> NSBox {
+        let box = NSBox()
+        box.boxType = .separator
+        return box
+    }
+
+    private func permissionRow(title: String, detail: String, status: NSTextField, action: @escaping () -> Void) -> NSStackView {
+        let heading = label(title, bold: true)
+        status.font = .systemFont(ofSize: 11, weight: .medium)
+        let titleRow = NSStackView(views: [heading, status])
+        titleRow.orientation = .horizontal
+        titleRow.spacing = 12
+        let text = NSStackView(views: [titleRow, label(detail, size: 12, color: .secondaryLabelColor)])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 5
+        let button = ActionButton(L("設定を開く", "Open Settings"), action: action)
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        let row = NSStackView(views: [text, button])
+        row.orientation = .horizontal
+        row.spacing = 16
+        return row
+    }
+
+    private func buildContent() {
+        guard let root = window?.contentView else { return }
+        let icon = NSImageView(image: NSApp.applicationIconImage)
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([icon.widthAnchor.constraint(equalToConstant: 52), icon.heightAnchor.constraint(equalToConstant: 52)])
+        let intro = NSStackView(views: [label("AltTabForMac", size: 25, bold: true),
+                                     label(L("Windows 11 の Alt+Tab を、Macにも。", "Windows 11 style window switching, on your Mac."), size: 13, color: .secondaryLabelColor)])
+        intro.orientation = .vertical
+        intro.alignment = .leading
+        intro.spacing = 5
+        let header = NSStackView(views: [icon, intro])
+        header.spacing = 14
+        let axRow = permissionRow(title: L("1. アクセシビリティ", "1. Accessibility"),
+                                  detail: L("ショートカットの検出と、各ウィンドウの切り替えに必要です。", "Required for the global shortcut and focusing individual windows."),
+                                  status: accessibilityStatus) {
+            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(options)
+            Self.openPrivacy("Privacy_Accessibility")
+        }
+        let screenRow = permissionRow(title: L("2. 画面収録", "2. Screen Recording"),
+                                      detail: L("サムネイルに使用します。未許可でもアイコンで切り替えできます。", "Enables window previews. Switching still works with app icons without it."),
+                                      status: screenStatus) {
+            _ = CGRequestScreenCaptureAccess()
+            Self.openPrivacy("Privacy_ScreenCapture")
+        }
+        let keys: [(String, String)] = [
+            ("⌥ / Alt + Tab", L("押すたびに次へ。Altを離して確定", "Cycle windows. Release Alt to switch")),
+            ("Alt + Shift + Tab", L("逆順に切り替え", "Cycle backwards")),
+            ("Control + Alt + Tab", L("一覧を固定。矢印で選び、Enterで確定", "Keep open. Select with arrows, press Enter")),
+            ("Esc  /  F4", L("キャンセル  /  選択中のウィンドウを閉じる", "Cancel  /  Close the selected window"))
+        ]
+        let keyboard = NSStackView()
+        keyboard.orientation = .vertical
+        keyboard.alignment = .leading
+        keyboard.spacing = 9
+        for (key, description) in keys {
+            let shortcut = label(key, size: 12, bold: true)
+            shortcut.widthAnchor.constraint(equalToConstant: 178).isActive = true
+            let row = NSStackView(views: [shortcut, label(description, size: 12, color: .secondaryLabelColor)])
+            row.spacing = 10
+            keyboard.addArrangedSubview(row)
+        }
+        let theme = NSSegmentedControl(labels: [L("自動", "System"), L("ライト", "Light"), L("ダーク", "Dark")],
+                                       trackingMode: .selectOne, target: self, action: #selector(themeChanged(_:)))
+        theme.selectedSegment = ["system", "light", "dark"].firstIndex(of: UserDefaults.standard.string(forKey: "theme") ?? "system") ?? 0
+        let themeRow = NSStackView(views: [label(L("外観", "Appearance"), bold: true), theme])
+        themeRow.spacing = 22
+        let space = ActionButton(L("現在のSpaceのウィンドウのみ表示", "Show windows on the current Space only")) { [weak self] in
+            self?.onPreferencesChanged?()
+        }
+        space.setButtonType(.switch)
+        space.state = UserDefaults.standard.bool(forKey: "currentSpaceOnly") ? .on : .off
+        space.actionBlock = { [weak self, weak space] in
+            UserDefaults.standard.set(space?.state == .on, forKey: "currentSpaceOnly")
+            self?.onPreferencesChanged?()
+        }
+        let login = ActionButton(L("ログイン時に起動", "Launch at login")) {}
+        login.setButtonType(.switch)
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        login.actionBlock = { [weak login] in
+            do {
+                if login?.state == .on { try SMAppService.mainApp.register() }
+                else { try SMAppService.mainApp.unregister() }
+                if SMAppService.mainApp.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+            } catch {
+                login?.state = SMAppService.mainApp.status == .enabled ? .on : .off
+                let alert = NSAlert()
+                alert.messageText = L("ログイン項目を変更できませんでした", "Could not update the login item")
+                alert.informativeText = error.localizedDescription
+                alert.runModal()
+            }
+        }
+        engineStatus.font = .systemFont(ofSize: 12, weight: .medium)
+        let restart = ActionButton(L("アプリを再起動", "Restart App")) {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+            process.arguments = ["-n", Bundle.main.bundlePath]
+            do { try process.run(); NSApp.terminate(nil) }
+            catch { NSSound.beep() }
+        }
+        let footer = NSStackView(views: [engineStatus, NSView(), restart])
+        footer.orientation = .horizontal
+        let content = NSStackView(views: [
+            header, line(), axRow, screenRow,
+            label(L("許可後に動作しない場合は、アプリを再起動してください。", "If permission changes do not take effect, restart the app."), size: 11, color: .secondaryLabelColor),
+            line(), keyboard, line(), themeRow, space, login,
+            label(L("サムネイルはメモリ内で処理します。保存・送信は行いません。", "Previews stay in memory on this Mac. They are never saved or uploaded."), size: 11, color: .secondaryLabelColor),
+            line(), footer
+        ])
+        content.orientation = .vertical
+        content.alignment = .leading
+        content.spacing = 16
+        content.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 28),
+            content.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -28),
+            content.topAnchor.constraint(equalTo: root.topAnchor, constant: 26)
+        ])
+        for view in [axRow, screenRow, footer] { view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
+        for view in content.arrangedSubviews where view is NSBox { view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
+        root.layoutSubtreeIfNeeded()
+        let fittingHeight = content.fittingSize.height + 52
+        window?.setContentSize(NSSize(width: 640, height: max(680, fittingHeight)))
+        window?.center()
+    }
+
+    @objc private func themeChanged(_ control: NSSegmentedControl) {
+        UserDefaults.standard.set(["system", "light", "dark"][control.selectedSegment], forKey: "theme")
+        onPreferencesChanged?()
+    }
+
+    func updateStatus() {
+        for (label, granted) in [(accessibilityStatus, AXIsProcessTrusted()), (screenStatus, CGPreflightScreenCaptureAccess())] {
+            label.stringValue = granted ? L("許可済み", "Allowed") : L("未許可", "Not allowed")
+            label.textColor = granted ? .systemGreen : .secondaryLabelColor
+        }
+        let running = keyboardIsRunning?() == true
+        engineStatus.stringValue = running ? L("● Alt+Tab を待機中", "● Alt+Tab is ready") : L("● 権限を確認してください", "● Check permissions to enable Alt+Tab")
+        engineStatus.textColor = running ? .systemGreen : .secondaryLabelColor
+    }
+
+    private static func openPrivacy(_ anchor: String) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }
+    }
+}

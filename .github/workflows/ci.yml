@@ -1,0 +1,26 @@
+name: Build and test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test keyboard state and layout
+        run: swift test
+      - name: Build Universal app
+        run: scripts/build.sh
+      - name: Verify both architectures and signature
+        run: |
+          lipo build/AltTabForMac.app/Contents/MacOS/AltTabForMac -verify_arch arm64 x86_64
+          codesign --verify --deep --strict build/AltTabForMac.app
+          plutil -lint build/AltTabForMac.app/Contents/Info.plist
+          ditto -c -k --sequesterRsrc --keepParent build/AltTabForMac.app build/AltTabForMac-ci.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AltTabForMac-app
+          path: build/AltTabForMac-ci.zip

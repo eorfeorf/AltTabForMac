@@ -1,0 +1,39 @@
+AltTabForMac installation
+========================
+
+Requires macOS 14 Sonoma or later. Universal app for Apple Silicon and Intel.
+
+1. Download the DMG from https://github.com/eorfeorf/AltTabForMac/releases/latest
+2. Open it and drag AltTabForMac.app to Applications.
+3. Launch it from Applications.
+
+This release is ad-hoc signed, without Apple Developer ID signing or notarization.
+If macOS blocks the first launch, try opening the app once, then go to
+System Settings > Privacy & Security > Open Anyway and confirm.
+Availability depends on your macOS version and device management policy.
+There is no need to disable Gatekeeper globally.
+
+Enable Accessibility for the global shortcut and window focusing.
+Enable Screen Recording (Screen & System Audio Recording) for previews.
+Without screen recording, window switching still works using app icons.
+Restart the app if permission changes do not take effect.
+Settings are available from the menu bar. Launch at login is optional.
+
+Option (Alt) + Tab: cycle windows; release Alt to switch.
+Alt + Shift + Tab: cycle backwards.
+Control + Alt + Tab: keep the switcher open, use arrows and Enter.
+Escape: cancel. F4 or the close button: close the selected window.
+Some Mac keyboards require Fn + F4. Click a preview to switch directly.
+
+To update, quit the app and replace the copy in Applications.
+Ad-hoc signatures change between builds; you may need to remove and re-add
+the app in Accessibility after an update.
+
+This is an independent Windows 11 style implementation, not identical Windows
+system code. Individual Microsoft Edge tabs are not listed. Space/full-screen
+switching depends on macOS and the target application. Minimized/hidden windows
+use a cached preview or an icon. Protected content may not be capturable.
+macOS may suspend global shortcuts while Secure Input is active.
+
+To uninstall, disable Launch at login, quit, and move the app to Trash.
+You can also remove it from Accessibility and Screen Recording permissions.

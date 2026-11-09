@@ -1,0 +1,39 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: swift test
+      - name: Validate version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
+          test "$GITHUB_REF_NAME" = "v$version"
+      - name: Build and package Universal release
+        run: |
+          scripts/build.sh
+          lipo build/AltTabForMac.app/Contents/MacOS/AltTabForMac -verify_arch arm64 x86_64
+          scripts/package.sh
+      - name: Verify archives
+        run: |
+          unzip -t dist/*.zip
+          hdiutil verify dist/*.dmg
+          cd dist
+          shasum -a 256 -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AltTabForMac-release
+          path: dist/*
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "AltTabForMac $GITHUB_REF_NAME" --notes-file docs/RELEASE.md
