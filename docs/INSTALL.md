@@ -19,11 +19,16 @@ Without screen recording, window switching still works using app icons.
 Restart the app if permission changes do not take effect.
 Settings are available from the menu bar. Launch at login is optional.
 
-Option (Alt) + Tab: cycle windows; release Alt to switch.
-Alt + Shift + Tab: cycle backwards.
-Control + Alt + Tab: keep the switcher open, use arrows and Enter.
+Command + Tab or Option (Alt) + Tab: cycle windows; release the starting modifier to switch.
+Command / Option + Shift + Tab: cycle backwards.
+Control + Command / Option + Tab: keep the switcher open, use arrows and Enter.
 Escape: cancel. F4 or the close button: close the selected window.
 Some Mac keyboards require Fn + F4. Click a preview to switch directly.
+
+Command+Tab replacement is enabled by default starting with v0.1.1.
+Turn off "Replace macOS Command+Tab" in Settings to restore the native switcher.
+If the app is not running, switching is disabled, or Accessibility is not granted,
+Command+Tab also uses macOS behavior. Check the ready status in menu bar Settings.
 
 To update, quit the app and replace the copy in Applications.
 Ad-hoc signatures change between builds; you may need to remove and re-add

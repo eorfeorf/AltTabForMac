@@ -43,7 +43,7 @@ public struct SwitcherSession {
     public mutating func makeSticky() { isSticky = true }
 
     /// Returns the committed index only for a non-sticky session.
-    public mutating func releaseAlt() -> Int? {
+    public mutating func releaseModifier() -> Int? {
         guard isActive, !isSticky else { return nil }
         return commit()
     }

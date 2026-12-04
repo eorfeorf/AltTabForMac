@@ -19,16 +19,17 @@
 3. サムネイルを表示する場合は **画面収録** も許可します。未許可でもアイコンで切り替えできます。
 4. 権限が反映されない場合は「アプリを再起動」を押します。
 
-**v0.1.0はアドホック署名で、AppleのDeveloper ID署名・公証はありません。** 初回起動をブロックされた場合は、一度起動を試した後「システム設定 → プライバシーとセキュリティ → このまま開く」を選んでください。詳細は[インストール手順](docs/INSTALL-ja.md)を参照してください。
+**v0.1.1はアドホック署名で、AppleのDeveloper ID署名・公証はありません。** 初回起動をブロックされた場合は、一度起動を試した後「システム設定 → プライバシーとセキュリティ → このまま開く」を選んでください。詳細は[インストール手順](docs/INSTALL-ja.md)を参照してください。
 
 ## 操作
 
 | キー / 操作 | 動作 |
 | --- | --- |
+| **Command+Tab** | 最近使った順に次のウィンドウを選択（標準で有効） |
 | **Option（Alt）+Tab** | 最近使った順に次のウィンドウを選択 |
-| **Altを離す** | 選択したウィンドウへ切り替え |
-| **Alt+Shift+Tab** | 逆順に選択 |
-| **Control+Alt+Tab** | Altを離しても一覧を表示し続ける |
+| **押し始めたCommand / Optionを離す** | 選択したウィンドウへ切り替え |
+| **Command / Option + Shift+Tab** | 逆順に選択 |
+| **Control + Command / Option + Tab** | 修飾キーを離しても一覧を表示し続ける |
 | **← → / ↑ ↓** | 一覧内を移動 |
 | **Home / End** | 最初 / 最後を選択 |
 | **Enter** | 確定 |
@@ -36,7 +37,9 @@
 | **F4 / ×** | 一覧内で選択したウィンドウを閉じる（MacによってはFn+F4） |
 | **サムネイルをクリック** | 指定ウィンドウへ切り替え |
 
-素早くAlt+Tabを押して離した場合は、一覧を点滅させず直前のウィンドウへ切り替えます。最小化したウィンドウも復元できます。Command+TabはmacOS標準のまま使用できます。
+素早くCommand+TabまたはOption+Tabを押して離した場合は、一覧を点滅させず直前のウィンドウへ切り替えます。最小化したウィンドウも復元できます。
+
+**v0.1.1からCommand+Tabの置き換えが標準で有効です。** 設定の「Command+Tab をこのアプリに置き換える」をオフにすると、Command+TabはmacOS標準に戻ります。Option+Tabは引き続き使用できます。アプリの終了中・切り替えを無効化中・アクセシビリティ未許可の場合も、Command+TabはmacOS標準になります。v0.1.0でCommand+Tabを押すとmacOS標準が表示される場合は、最新版へ更新してください。
 
 一覧はマウスポインタのあるディスプレイに表示します。ウィンドウが多い場合はスクロールできます。メニューバーの設定からライト / ダーク / 自動、現在のSpaceのみの表示、ログイン時の起動を選べます。日本語と英語のUIをシステム言語に合わせて表示します。
 
@@ -75,7 +78,7 @@ build/AltTabForMac.app/Contents/MacOS/AltTabForMac --demo --preview /tmp/alttab-
 
 `--diagnose` は権限とOSバージョンを出力して終了します。ウィンドウのタイトルや画像は出力しません。デモモードは他アプリのウィンドウ操作や実画面キャプチャを行いません。
 
-`SwitcherCore` のテストはキー入力の消費、素早いAlt解放、固定表示、逆順、選択の循環、グリッド移動、ウィンドウ削除、大量ウィンドウのレイアウトを検証します。実際の権限・他アプリへのフォーカス・Spacesは実機での検証が別途必要です。
+`SwitcherCore` のテストはキー入力の消費、Command / Optionそれぞれの解放、Command+Tab置き換えの有効・無効、固定表示、逆順、選択の循環、グリッド移動、ウィンドウ削除、大量ウィンドウのレイアウトを検証します。`KeyboardMonitorTests` では実際のイベントフィルタ処理へメモリ内のCGEventを渡し、Tabの押下・解放の抑止と修飾キー解放時の確定を検証します。テスト用キーをデスクトップへ送信することはありません。実際の権限・他アプリへのフォーカス・Spacesは実機での検証が別途必要です。
 
 ログイン中のMacで `scripts/test-native.sh` を実行すると、使い捨てのテストウィンドウを2つ作成し、実際の列挙・フォーカス・最小化からの復元・サムネイル取得・ウィンドウを閉じる操作・使用順を検証します。テストランナーにアクセシビリティと画面収録の権限が必要です。通常の `swift test` とCIではこの実機テストをスキップします。
 
@@ -87,9 +90,9 @@ build/AltTabForMac.app/Contents/MacOS/AltTabForMac --demo --preview /tmp/alttab-
 
 ## English
 
-A native, dependency-free macOS window switcher inspired by Windows 11 Alt+Tab. Hold Option (Alt), press Tab to cycle individual windows in recent-use order, then release Alt to focus the selection. Shift reverses; Control+Alt+Tab keeps the grid open for arrow-key navigation. Includes live previews, minimized-window restoration, light/dark appearance, multiple displays, and optional launch at login.
+A native, dependency-free macOS window switcher inspired by Windows 11 Alt+Tab. Hold Command or Option (Alt), press Tab to cycle individual windows in recent-use order, then release the starting modifier to focus the selection. Shift reverses; adding Control keeps the grid open for arrow-key navigation. Command+Tab replacement is enabled by default from v0.1.1. Turn off "Replace macOS Command+Tab" in Settings to restore the native switcher; Option+Tab remains available. Includes live previews, minimized-window restoration, light/dark appearance, multiple displays, and optional launch at login.
 
-Requires macOS 14+. Downloads are Universal for Intel and Apple Silicon. v0.1.0 is **ad-hoc signed and not notarized**; see the [installation guide](docs/INSTALL.md) for first launch and permissions. This is an independent implementation; macOS permissions, Spaces, protected previews and browser tab integrations differ from Windows. See the Japanese section above for the full limitations.
+Requires macOS 14+. Downloads are Universal for Intel and Apple Silicon. v0.1.1 is **ad-hoc signed and not notarized**; see the [installation guide](docs/INSTALL.md) for first launch and permissions. This is an independent implementation; macOS permissions, Spaces, protected previews and browser tab integrations differ from Windows. See the Japanese section above for the full limitations.
 
 ## 参考 / References
 

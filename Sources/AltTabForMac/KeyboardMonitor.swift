@@ -7,6 +7,14 @@ final class KeyboardMonitor {
     private var source: CFRunLoopSource?
     private var router = ShortcutRouter()
     var enabled = true
+    var replaceCommandTab: Bool {
+        get { router.replaceCommandTab }
+        set {
+            guard newValue != router.replaceCommandTab else { return }
+            router.cancel()
+            router.replaceCommandTab = newValue
+        }
+    }
     var onCommand: ((SwitcherCommand) -> Void)?
     var onInterruption: (() -> Void)?
     var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
@@ -17,7 +25,7 @@ final class KeyboardMonitor {
         let callback: CGEventTapCallBack = { _, type, event, context in
             guard let context else { return Unmanaged.passUnretained(event) }
             let monitor = Unmanaged<KeyboardMonitor>.fromOpaque(context).takeUnretainedValue()
-            return monitor.handle(type: type, event: event)
+            return monitor.process(type: type, event: event)
         }
         guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
                                          options: .defaultTap, eventsOfInterest: mask, callback: callback,
@@ -40,7 +48,9 @@ final class KeyboardMonitor {
         tap = nil
     }
 
-    private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    // Kept separate from tap installation so tests can exercise filtering with
+    // in-memory events, without posting keystrokes to the user's desktop.
+    func process(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             router.cancel()
@@ -58,7 +68,8 @@ final class KeyboardMonitor {
             action = result.action
             consume = result.consume
         case .keyUp: consume = router.keyUp(code: code)
-        case .flagsChanged: action = router.flagsChanged(alt: event.flags.contains(.maskAlternate))
+        case .flagsChanged:
+            action = router.flagsChanged(alt: event.flags.contains(.maskAlternate), command: event.flags.contains(.maskCommand))
         default: break
         }
         // Return from the event tap promptly. AX queries, screen capture and view

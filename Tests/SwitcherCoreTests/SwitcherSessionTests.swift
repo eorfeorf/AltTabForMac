@@ -9,7 +9,7 @@ final class SwitcherSessionTests: XCTestCase {
         session.step(2)
         XCTAssertEqual(session.selectedIndex, 0)
         session.step(-1)
-        XCTAssertEqual(session.releaseAlt(), 2)
+        XCTAssertEqual(session.releaseModifier(), 2)
         XCTAssertFalse(session.isActive)
         XCTAssertNil(session.commit())
     }
@@ -19,22 +19,22 @@ final class SwitcherSessionTests: XCTestCase {
         session.begin(count: 5, backwards: true)
         XCTAssertEqual(session.selectedIndex, 4)
         session.begin(count: 1, backwards: true)
-        XCTAssertEqual(session.releaseAlt(), 0)
+        XCTAssertEqual(session.releaseModifier(), 0)
         session.begin(count: 0)
         XCTAssertFalse(session.isActive)
-        XCTAssertNil(session.releaseAlt())
+        XCTAssertNil(session.releaseModifier())
     }
 
     func testStickyAndCancelNeverCommitOnAltRelease() {
         var session = SwitcherSession()
         session.begin(count: 4, sticky: true)
-        XCTAssertNil(session.releaseAlt())
+        XCTAssertNil(session.releaseModifier())
         XCTAssertTrue(session.isActive)
         session.select(3)
         XCTAssertEqual(session.commit(), 3)
         session.begin(count: 4)
         session.makeSticky()
-        XCTAssertNil(session.releaseAlt())
+        XCTAssertNil(session.releaseModifier())
         session.cancel()
         XCTAssertNil(session.commit())
     }

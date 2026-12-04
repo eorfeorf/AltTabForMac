@@ -112,9 +112,9 @@ final class SettingsWindow: NSWindowController {
             Self.openPrivacy("Privacy_ScreenCapture")
         }
         let keys: [(String, String)] = [
-            ("⌥ / Alt + Tab", L("押すたびに次へ。Altを離して確定", "Cycle windows. Release Alt to switch")),
-            ("Alt + Shift + Tab", L("逆順に切り替え", "Cycle backwards")),
-            ("Control + Alt + Tab", L("一覧を固定。矢印で選び、Enterで確定", "Keep open. Select with arrows, press Enter")),
+            ("⌘ / ⌥ + Tab", L("押すたびに次へ。押し始めた⌘ / ⌥を離して確定", "Cycle windows. Release the starting modifier to switch")),
+            ("⌘ / ⌥ + Shift + Tab", L("逆順に切り替え", "Cycle backwards")),
+            ("Control + ⌘ / ⌥ + Tab", L("一覧を固定。矢印で選び、Enterで確定", "Keep open. Select with arrows, press Enter")),
             ("Esc  /  F4", L("キャンセル  /  選択中のウィンドウを閉じる", "Cancel  /  Close the selected window"))
         ]
         let keyboard = NSStackView()
@@ -133,6 +133,13 @@ final class SettingsWindow: NSWindowController {
         theme.selectedSegment = ["system", "light", "dark"].firstIndex(of: UserDefaults.standard.string(forKey: "theme") ?? "system") ?? 0
         let themeRow = NSStackView(views: [label(L("外観", "Appearance"), bold: true), theme])
         themeRow.spacing = 22
+        let commandTab = ActionButton(L("Command+Tab をこのアプリに置き換える", "Replace macOS Command+Tab")) {}
+        commandTab.setButtonType(.switch)
+        commandTab.state = UserDefaults.standard.bool(forKey: "replaceCommandTab") ? .on : .off
+        commandTab.actionBlock = { [weak self, weak commandTab] in
+            UserDefaults.standard.set(commandTab?.state == .on, forKey: "replaceCommandTab")
+            self?.onPreferencesChanged?()
+        }
         let space = ActionButton(L("現在のSpaceのウィンドウのみ表示", "Show windows on the current Space only")) { [weak self] in
             self?.onPreferencesChanged?()
         }
@@ -171,7 +178,9 @@ final class SettingsWindow: NSWindowController {
         let content = NSStackView(views: [
             header, line(), axRow, screenRow,
             label(L("許可後に動作しない場合は、アプリを再起動してください。", "If permission changes do not take effect, restart the app."), size: 11, color: .secondaryLabelColor),
-            line(), keyboard, line(), themeRow, space, login,
+            line(), keyboard, line(), commandTab,
+            label(L("オフにするとCommand+TabはmacOS標準に戻ります。Option+Tabは常に使えます。", "Turn off to restore macOS Command+Tab. Option+Tab remains available."), size: 11, color: .secondaryLabelColor),
+            themeRow, space, login,
             label(L("サムネイルはメモリ内で処理します。保存・送信は行いません。", "Previews stay in memory on this Mac. They are never saved or uploaded."), size: 11, color: .secondaryLabelColor),
             line(), footer
         ])
@@ -204,7 +213,8 @@ final class SettingsWindow: NSWindowController {
             label.textColor = granted ? .systemGreen : .secondaryLabelColor
         }
         let running = keyboardIsRunning?() == true
-        engineStatus.stringValue = running ? L("● Alt+Tab を待機中", "● Alt+Tab is ready") : L("● 権限を確認してください", "● Check permissions to enable Alt+Tab")
+        let shortcut = UserDefaults.standard.bool(forKey: "replaceCommandTab") ? "Command / Option + Tab" : "Option + Tab"
+        engineStatus.stringValue = running ? "● \(shortcut) " + L("を待機中", "is ready") : L("● 権限を確認してください", "● Check permissions to enable window switching")
         engineStatus.textColor = running ? .systemGreen : .secondaryLabelColor
     }
 

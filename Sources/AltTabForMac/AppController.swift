@@ -20,13 +20,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var demoImages: [String: NSImage] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: ["replaceCommandTab": true])
+        keyboard.replaceCommandTab = UserDefaults.standard.bool(forKey: "replaceCommandTab")
         NSApp.setActivationPolicy(.accessory)
         let arguments = ProcessInfo.processInfo.arguments
         demo = arguments.contains("--demo")
         if arguments.contains("--diagnose") {
             let data: [String: Any] = ["version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "dev",
                                        "accessibility": AXIsProcessTrusted(), "screenRecording": CGPreflightScreenCaptureAccess(),
-                                       "os": ProcessInfo.processInfo.operatingSystemVersionString]
+                                       "os": ProcessInfo.processInfo.operatingSystemVersionString,
+                                       "replaceCommandTab": keyboard.replaceCommandTab]
             if let json = try? JSONSerialization.data(withJSONObject: data, options: [.prettyPrinted, .sortedKeys]) {
                 print(String(decoding: json, as: UTF8.self))
             }
@@ -113,8 +116,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .first: session.select(0); overlay.select(session.selectedIndex)
         case .last: session.select(session.count - 1); overlay.select(session.selectedIndex)
         case .commit: commit()
-        case .releaseAlt:
-            if let index = session.releaseAlt() { activate(index: index) }
+        case .releaseModifier:
+            if let index = session.releaseModifier() { activate(index: index) }
         case .cancel: cancel()
         case .close: closeWindow(at: session.selectedIndex)
         }
@@ -196,7 +199,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let settingsItem = NSMenuItem(title: L("設定…", "Settings…"), action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
-        let enabled = NSMenuItem(title: L("Alt+Tab を有効にする", "Enable Alt+Tab"), action: #selector(toggleEnabled), keyEquivalent: "")
+        let enabled = NSMenuItem(title: L("ウィンドウ切り替えを有効にする", "Enable Window Switching"), action: #selector(toggleEnabled), keyEquivalent: "")
         enabled.target = self
         enabled.tag = 1
         menu.addItem(enabled)
@@ -226,7 +229,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if settings == nil {
             let settings = SettingsWindow()
             settings.onPermissionsChanged = { [weak self] in self?.checkPermissions() }
-            settings.onPreferencesChanged = { [weak self] in self?.cancel(); self?.catalog.refresh() }
+            settings.onPreferencesChanged = { [weak self] in
+                guard let self else { return }
+                self.cancel()
+                self.keyboard.replaceCommandTab = UserDefaults.standard.bool(forKey: "replaceCommandTab")
+                self.catalog.refresh()
+            }
             settings.keyboardIsRunning = { [weak self] in self?.keyboard.isRunning == true && self?.keyboard.enabled == true }
             self.settings = settings
         }

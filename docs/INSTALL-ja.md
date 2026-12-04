@@ -25,13 +25,18 @@ Gatekeeper全体を無効化する必要はありません。
 
 操作
 ----
-Option（Alt）+Tab: 次のウィンドウへ。Altを離すと確定。
-Alt+Shift+Tab: 逆順。
-Control+Alt+Tab: 一覧を固定。矢印で選択しEnterで確定。
+Command+Tab / Option（Alt）+Tab: 次のウィンドウへ。押し始めたCommand / Optionを離すと確定。
+Command / Option + Shift+Tab: 逆順。
+Control + Command / Option + Tab: 一覧を固定。矢印で選択しEnterで確定。
 Esc: キャンセル。
 一覧内のF4 / ×: 選択したウィンドウを閉じる。
 Fnキーが必要なMacではFn+F4を使ってください。
 サムネイルをクリックしても切り替えできます。
+
+v0.1.1からCommand+Tabの置き換えが標準で有効になりました。
+設定の「Command+Tab をこのアプリに置き換える」をオフにするとmacOS標準に戻ります。
+アプリを起動していない場合・切り替えが無効の場合・アクセシビリティ未許可の場合も
+Command+TabはmacOS標準になります。メニューバーから設定を開き、待機状態を確認してください。
 
 更新
 ----
