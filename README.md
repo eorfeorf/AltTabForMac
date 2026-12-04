@@ -2,7 +2,7 @@
 
 **Windows 11 の Alt+Tab の操作と見た目を、macOSへ。**
 
-アプリ単位ではなく、**ウィンドウ単位**で切り替えるメニューバー常駐アプリです。同じアプリの複数ウィンドウも、それぞれ選択できます。Swift / AppKitによる独立実装で、外部パッケージへの依存はありません。
+アプリ単位ではなく、**ウィンドウ単位**で切り替えるメニューバー常駐アプリです。同じアプリの複数ウィンドウも、それぞれ選択できます。Swift / AppKitによる独立実装で、自動更新にはSparkle 2を使用しています。
 
 [ダウンロード / Releases](https://github.com/eorfeorf/AltTabForMac/releases/latest) · [インストール手順](docs/INSTALL-ja.md) · [English installation](docs/INSTALL.md)
 
@@ -19,7 +19,19 @@
 3. サムネイルを表示する場合は **画面収録** も許可します。未許可でもアイコンで切り替えできます。
 4. 権限が反映されない場合は「アプリを再起動」を押します。
 
-**v0.1.1はアドホック署名で、AppleのDeveloper ID署名・公証はありません。** 初回起動をブロックされた場合は、一度起動を試した後「システム設定 → プライバシーとセキュリティ → このまま開く」を選んでください。詳細は[インストール手順](docs/INSTALL-ja.md)を参照してください。
+**v0.2.0はアドホック署名で、AppleのDeveloper ID署名・公証はありません。** 初回起動をブロックされた場合は、一度起動を試した後「システム設定 → プライバシーとセキュリティ → このまま開く」を選んでください。詳細は[インストール手順](docs/INSTALL-ja.md)を参照してください。
+
+## 自動アップデート
+
+**v0.2.0から自動更新に対応しています。v0.1.xからは一度だけ手動で更新してください。**
+
+- 起動時と、通常は1日ごとにGitHubの最新版を確認します。
+- 更新をバックグラウンドでダウンロードし、アプリ終了時に適用します。確認や再起動が必要な場合はSparkleの画面で案内します。
+- メニューバー → **アップデートを確認…** で、その場で更新することもできます。
+- 設定画面で自動確認・自動ダウンロードを個別に変更できます。
+- 更新ファイルと配信情報はEd25519で署名し、検証してから適用します。アプリのDeveloper ID署名とは別の仕組みです。
+
+**更新後にショートカットが反応しない場合は、アクセシビリティの一覧からアプリを削除して再追加し、アプリを再起動してください。** アドホック署名はビルドごとに変わるため、macOSの権限の再付与が必要になることがあります。設定画面には未許可の状態と手順を表示します。
 
 ## 操作
 
@@ -56,7 +68,7 @@ Windows 11を基準とする再現アプリであり、Windowsのシステムコ
 
 ## プライバシー
 
-画面のサムネイルは表示中だけ取得し、メモリ内に保持します。ディスク保存・外部送信・分析・アップデートの自動通信はありません。ヘルプを選んだ場合のみブラウザでGitHubを開きます。`--demo --preview` は明示的にデモ画像をファイルへ書き出す開発用コマンドです。
+画面のサムネイルは表示中だけ取得し、メモリ内に保持します。サムネイルのディスク保存・外部送信や分析は行いません。自動更新が有効な場合は起動時と定期的な更新確認でGitHubへ接続し、更新ファイルをダウンロードします。Sparkleのシステムプロファイル送信は無効です。設定から自動確認をオフにできます。ヘルプを選ぶとブラウザでGitHubを開きます。`--demo --preview` は明示的にデモ画像をファイルへ書き出す開発用コマンドです。
 
 ## 開発
 
@@ -66,7 +78,7 @@ Xcode 16以降（Swift 5.9以降を扱えるツールチェーン）とmacOS 14�
 swift test
 scripts/build.sh              # Universal .app
 open build/AltTabForMac.app
-scripts/package.sh            # dist/ に ZIP / DMG / SHA256SUMS.txt
+scripts/package.sh            # dist/ に署名付きZIP / DMG / appcast.xml / SHA256SUMS.txt
 ```
 
 `scripts/build.sh --native` は開発用に現在のCPUのみビルドします。Releaseの配布にはオプションなしでUniversal版をビルドしてください。
@@ -84,15 +96,21 @@ build/AltTabForMac.app/Contents/MacOS/AltTabForMac --demo --preview /tmp/alttab-
 
 ## リリース
 
-`v*` タグのpushでGitHub ActionsがテストとUniversalビルドを実行し、ZIP / DMG / SHA256をGitHub Releasesへ公開します。タグは `Info.plist` のバージョンと一致させてください。手動実行の場合はビルド成果物のみ作成します。
+`v*` タグのpushでGitHub ActionsがテストとUniversalビルドを実行し、ZIP / DMG / 署名付き `appcast.xml` / SHA256をGitHub Releasesへ公開します。タグは `Info.plist` のバージョンと一致させてください。手動実行の場合はビルド成果物のみ作成します。
+
+Sparkleは `Package.resolved` でバージョンを固定しています。署名鍵はローカルのキーチェーン（アカウント名 `io.github.eorfeorf.AltTabForMac`）とGitHub ActionsのSecret `SPARKLE_ED25519_PRIVATE_KEY` で管理します。公開鍵だけを `Info.plist` の `SUPublicEDKey` に保存します。署名・配布する際は、同じ鍵を継続して使用してください。
+
+初めて署名鍵を設定する別のプロジェクトでは、Sparkle付属の `generate_keys --account <your-account>` を使います。このアプリの鍵を再生成すると既存ユーザーが更新を検証できなくなるため、再生成せず既存の鍵を引き継いでください。ローカルのパッケージ作成ではキーチェーンを使います。保護された鍵ファイルを明示的に使用する場合は `SPARKLE_PRIVATE_KEY_FILE`、CIでは `SPARKLE_PRIVATE_KEY` を利用できます。秘密鍵をリポジトリやログへ保存しないでください。
 
 ローカルでDeveloper ID署名・公証を行う場合は、キーチェーンにある証明書名を `SIGNING_IDENTITY`、`notarytool store-credentials` で作成したプロファイル名を `NOTARY_PROFILE` に指定できます。証明書や認証情報はリポジトリへ保存しないでください。
 
 ## English
 
-A native, dependency-free macOS window switcher inspired by Windows 11 Alt+Tab. Hold Command or Option (Alt), press Tab to cycle individual windows in recent-use order, then release the starting modifier to focus the selection. Shift reverses; adding Control keeps the grid open for arrow-key navigation. Command+Tab replacement is enabled by default from v0.1.1. Turn off "Replace macOS Command+Tab" in Settings to restore the native switcher; Option+Tab remains available. Includes live previews, minimized-window restoration, light/dark appearance, multiple displays, and optional launch at login.
+A native macOS window switcher inspired by Windows 11 Alt+Tab. Hold Command or Option (Alt), press Tab to cycle individual windows in recent-use order, then release the starting modifier to focus the selection. Shift reverses; adding Control keeps the grid open for arrow-key navigation. Command+Tab replacement is enabled by default from v0.1.1. Turn off "Replace macOS Command+Tab" in Settings to restore the native switcher; Option+Tab remains available. Includes live previews, minimized-window restoration, light/dark appearance, multiple displays, and optional launch at login.
 
-Requires macOS 14+. Downloads are Universal for Intel and Apple Silicon. v0.1.1 is **ad-hoc signed and not notarized**; see the [installation guide](docs/INSTALL.md) for first launch and permissions. This is an independent implementation; macOS permissions, Spaces, protected previews and browser tab integrations differ from Windows. See the Japanese section above for the full limitations.
+Version 0.2.0 adds Sparkle automatic updates, with signed feeds and archives verified using Ed25519 before extraction. Checks run at launch and on a daily schedule, with background downloads and installation on quit. Settings can disable automatic checks or downloads; the menu also provides "Check for Updates…". Version 0.1.x users must update manually once. Updates contact GitHub; screen previews are never uploaded.
+
+Requires macOS 14+. Downloads are Universal for Intel and Apple Silicon. v0.2.0 is **ad-hoc signed and not notarized**; see the [installation guide](docs/INSTALL.md) for first launch and permissions. Accessibility permissions may need to be removed and re-added after an update. This is an independent implementation; macOS permissions, Spaces, protected previews and browser tab integrations differ from Windows. See the Japanese section above for the full limitations.
 
 ## 参考 / References
 
@@ -101,5 +119,6 @@ Requires macOS 14+. Downloads are Universal for Intel and Apple Silicon. v0.1.1 
 - [Apple: ScreenCaptureKit](https://developer.apple.com/documentation/screencapturekit)
 - [Apple: Accessibility window attributes](https://developer.apple.com/documentation/applicationservices/axuielement)
 - [Apple: Service Management](https://developer.apple.com/documentation/servicemanagement/smappservice)
+- [Sparkle: Documentation](https://sparkle-project.org/documentation/)
 
 MIT License. Windows / Microsoft names belong to their respective owners. This project is not affiliated with Microsoft or Apple.

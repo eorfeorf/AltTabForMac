@@ -31,6 +31,12 @@ If the app is not running, switching is disabled, or Accessibility is not grante
 Command+Tab also uses macOS behavior. Check the ready status in menu bar Settings.
 
 To update, quit the app and replace the copy in Applications.
+Use this method once to upgrade from 0.1.x to 0.2.0.
+Version 0.2.0 adds automatic checks at launch and on a daily schedule, background
+downloads and installation on quit. Sparkle prompts when confirmation is needed.
+Use "Check for Updates…" in the menu bar to update immediately.
+Settings can disable automatic checks or downloads. Feeds and update archives
+are verified with Ed25519 signatures. Update checks connect to GitHub.
 Ad-hoc signatures change between builds; you may need to remove and re-add
 the app in Accessibility after an update.
 

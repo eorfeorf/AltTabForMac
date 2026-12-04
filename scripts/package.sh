@@ -24,5 +24,5 @@ if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "dist/$release_name.dmg" --keychain-profile "$NOTARY_PROFILE" --wait
   xcrun stapler staple "dist/$release_name.dmg"
 fi
-(cd dist && shasum -a 256 "$release_name.zip" "$release_name.dmg" > SHA256SUMS.txt)
+python3 scripts/generate-appcast.py
 printf '%s\n' "Packaged release $version in $PWD/dist"

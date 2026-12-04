@@ -18,7 +18,10 @@ jobs:
           version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
           test "$GITHUB_REF_NAME" = "v$version"
       - name: Build and package Universal release
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_ED25519_PRIVATE_KEY }}
         run: |
+          test -n "$SPARKLE_PRIVATE_KEY" || { echo 'Configure the Sparkle signing secret before releasing.'; exit 1; }
           scripts/build.sh
           lipo build/AltTabForMac.app/Contents/MacOS/AltTabForMac -verify_arch arm64 x86_64
           scripts/package.sh

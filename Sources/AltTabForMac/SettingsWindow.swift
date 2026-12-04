@@ -27,8 +27,11 @@ final class SettingsWindow: NSWindowController {
     var onPermissionsChanged: (() -> Void)?
     var onPreferencesChanged: (() -> Void)?
     var keyboardIsRunning: (() -> Bool)?
+    private let updates: UpdateService?
+    private var updateButton: ActionButton?
 
-    init() {
+    init(updates: UpdateService? = nil) {
+        self.updates = updates
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 704),
                               styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = L("AltTabForMac の設定", "AltTabForMac Settings")
@@ -91,7 +94,8 @@ final class SettingsWindow: NSWindowController {
         let icon = NSImageView(image: NSApp.applicationIconImage)
         icon.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([icon.widthAnchor.constraint(equalToConstant: 52), icon.heightAnchor.constraint(equalToConstant: 52)])
-        let intro = NSStackView(views: [label("AltTabForMac", size: 25, bold: true),
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+        let intro = NSStackView(views: [label("AltTabForMac \(version)", size: 25, bold: true),
                                      label(L("Windows 11 の Alt+Tab を、Macにも。", "Windows 11 style window switching, on your Mac."), size: 13, color: .secondaryLabelColor)])
         intro.orientation = .vertical
         intro.alignment = .leading
@@ -165,6 +169,23 @@ final class SettingsWindow: NSWindowController {
                 alert.runModal()
             }
         }
+        let autoCheck = ActionButton(L("アップデートを自動的に確認", "Automatically check for updates")) {}
+        autoCheck.setButtonType(.switch)
+        autoCheck.state = updates?.automaticallyChecksForUpdates == true ? .on : .off
+        autoCheck.isEnabled = updates != nil
+        autoCheck.actionBlock = { [weak self, weak autoCheck] in
+            self?.updates?.automaticallyChecksForUpdates = autoCheck?.state == .on
+        }
+        let autoInstall = ActionButton(L("更新を自動ダウンロードし、終了時に適用", "Download updates automatically and install on quit")) {}
+        autoInstall.setButtonType(.switch)
+        autoInstall.state = updates?.automaticallyDownloadsUpdates == true ? .on : .off
+        autoInstall.isEnabled = updates != nil
+        autoInstall.actionBlock = { [weak self, weak autoInstall] in
+            self?.updates?.automaticallyDownloadsUpdates = autoInstall?.state == .on
+        }
+        let updateButton = ActionButton(L("アップデートを確認…", "Check for Updates…")) { [weak self] in self?.updates?.checkForUpdates() }
+        updateButton.isEnabled = updates?.canCheckForUpdates == true
+        self.updateButton = updateButton
         engineStatus.font = .systemFont(ofSize: 12, weight: .medium)
         let restart = ActionButton(L("アプリを再起動", "Restart App")) {
             let process = Process()
@@ -177,11 +198,11 @@ final class SettingsWindow: NSWindowController {
         footer.orientation = .horizontal
         let content = NSStackView(views: [
             header, line(), axRow, screenRow,
-            label(L("許可後に動作しない場合は、アプリを再起動してください。", "If permission changes do not take effect, restart the app."), size: 11, color: .secondaryLabelColor),
+            label(L("更新後にキー操作が反応しない場合は、アクセシビリティの一覧からアプリを削除して再追加し、再起動してください。", "If shortcuts stop after an update, remove and re-add the app in Accessibility, then restart it."), size: 11, color: .secondaryLabelColor),
             line(), keyboard, line(), commandTab,
             label(L("オフにするとCommand+TabはmacOS標準に戻ります。Option+Tabは常に使えます。", "Turn off to restore macOS Command+Tab. Option+Tab remains available."), size: 11, color: .secondaryLabelColor),
-            themeRow, space, login,
-            label(L("サムネイルはメモリ内で処理します。保存・送信は行いません。", "Previews stay in memory on this Mac. They are never saved or uploaded."), size: 11, color: .secondaryLabelColor),
+            themeRow, space, login, line(), autoCheck, autoInstall, updateButton,
+            label(L("サムネイルはメモリ内で処理します。更新確認はGitHubに接続します。", "Previews stay in memory. Update checks connect to GitHub."), size: 11, color: .secondaryLabelColor),
             line(), footer
         ])
         content.orientation = .vertical
@@ -198,7 +219,25 @@ final class SettingsWindow: NSWindowController {
         for view in content.arrangedSubviews where view is NSBox { view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
         root.layoutSubtreeIfNeeded()
         let fittingHeight = content.fittingSize.height + 52
-        window?.setContentSize(NSSize(width: 640, height: max(680, fittingHeight)))
+        let availableHeight = (NSScreen.main?.visibleFrame.height ?? 900) - 80
+        window?.setContentSize(NSSize(width: 640, height: min(availableHeight, max(680, fittingHeight))))
+        // Keep permission and update controls reachable on smaller displays.
+        content.removeFromSuperview()
+        let scroll = NSScrollView(frame: root.bounds)
+        scroll.autoresizingMask = [.width, .height]
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        let document = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: fittingHeight))
+        document.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: 28),
+            content.trailingAnchor.constraint(equalTo: document.trailingAnchor, constant: -28),
+            content.topAnchor.constraint(equalTo: document.topAnchor, constant: 26)
+        ])
+        scroll.documentView = document
+        root.addSubview(scroll)
+        document.scroll(NSPoint(x: 0, y: max(0, fittingHeight - scroll.contentSize.height)))
         window?.center()
     }
 
@@ -208,6 +247,7 @@ final class SettingsWindow: NSWindowController {
     }
 
     func updateStatus() {
+        updateButton?.isEnabled = updates?.canCheckForUpdates == true
         for (label, granted) in [(accessibilityStatus, AXIsProcessTrusted()), (screenStatus, CGPreflightScreenCaptureAccess())] {
             label.stringValue = granted ? L("許可済み", "Allowed") : L("未許可", "Not allowed")
             label.textColor = granted ? .systemGreen : .secondaryLabelColor

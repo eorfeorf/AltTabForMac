@@ -3,7 +3,7 @@ import ApplicationServices
 import SwitcherCore
 
 @MainActor
-final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
     private let catalog = WindowCatalog()
     private let thumbnails = ThumbnailService()
     private let keyboard = KeyboardMonitor()
@@ -18,6 +18,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var sessionToken = UUID()
     private var demo = false
     private var demoImages: [String: NSImage] = [:]
+    private var updates: UpdateService?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         UserDefaults.standard.register(defaults: ["replaceCommandTab": true])
@@ -65,6 +66,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 _ = keyboard.start()
             }
         } else {
+            let updates = UpdateService()
+            self.updates = updates
+            updates.start(checkOnLaunch: !arguments.contains("--check-for-updates"))
             catalog.start()
             checkPermissions()
             permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -74,6 +78,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 showSettings()
                 UserDefaults.standard.set(true, forKey: "hasLaunched")
             }
+            if arguments.contains("--check-for-updates") { checkForUpdates() }
         }
     }
 
@@ -203,6 +208,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         enabled.target = self
         enabled.tag = 1
         menu.addItem(enabled)
+        let update = NSMenuItem(title: L("アップデートを確認…", "Check for Updates…"), action: #selector(checkForUpdates), keyEquivalent: "")
+        update.target = self
+        update.tag = 2
+        menu.addItem(update)
         menu.addItem(.separator())
         let help = NSMenuItem(title: L("使い方・ダウンロード", "Help & Downloads"), action: #selector(openHelp), keyEquivalent: "")
         help.target = self
@@ -217,7 +226,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         statusItem = status
     }
 
-    func menuWillOpen(_ menu: NSMenu) { menu.item(withTag: 1)?.state = keyboard.enabled ? .on : .off }
+    func menuWillOpen(_ menu: NSMenu) {
+        menu.item(withTag: 1)?.state = keyboard.enabled ? .on : .off
+        menu.item(withTag: 2)?.isEnabled = updates?.canCheckForUpdates == true
+    }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        menuItem.tag == 2 ? updates?.canCheckForUpdates == true : true
+    }
+
+    @objc private func checkForUpdates() {
+        cancel()
+        updates?.checkForUpdates()
+    }
 
     @objc private func toggleEnabled() {
         keyboard.enabled.toggle()
@@ -227,7 +248,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showSettings() {
         cancel()
         if settings == nil {
-            let settings = SettingsWindow()
+            let settings = SettingsWindow(updates: updates)
             settings.onPermissionsChanged = { [weak self] in self?.checkPermissions() }
             settings.onPreferencesChanged = { [weak self] in
                 guard let self else { return }
