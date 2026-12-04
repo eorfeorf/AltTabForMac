@@ -19,7 +19,7 @@
 3. サムネイルを表示する場合は **画面収録** も許可します。未許可でもアイコンで切り替えできます。
 4. 権限が反映されない場合は「アプリを再起動」を押します。
 
-**v0.2.0はアドホック署名で、AppleのDeveloper ID署名・公証はありません。** 初回起動をブロックされた場合は、一度起動を試した後「システム設定 → プライバシーとセキュリティ → このまま開く」を選んでください。詳細は[インストール手順](docs/INSTALL-ja.md)を参照してください。
+**v0.2.1はアドホック署名で、AppleのDeveloper ID署名・公証はありません。** 初回起動をブロックされた場合は、一度起動を試した後「システム設定 → プライバシーとセキュリティ → このまま開く」を選んでください。詳細は[インストール手順](docs/INSTALL-ja.md)を参照してください。
 
 ## 自動アップデート
 
@@ -54,6 +54,15 @@
 **v0.1.1からCommand+Tabの置き換えが標準で有効です。** 設定の「Command+Tab をこのアプリに置き換える」をオフにすると、Command+TabはmacOS標準に戻ります。Option+Tabは引き続き使用できます。アプリの終了中・切り替えを無効化中・アクセシビリティ未許可の場合も、Command+TabはmacOS標準になります。v0.1.0でCommand+Tabを押すとmacOS標準が表示される場合は、最新版へ更新してください。
 
 一覧はマウスポインタのあるディスプレイに表示します。ウィンドウが多い場合はスクロールできます。メニューバーの設定からライト / ダーク / 自動、現在のSpaceのみの表示、ログイン時の起動を選べます。日本語と英語のUIをシステム言語に合わせて表示します。
+
+## ショートカットが反応しない場合
+
+1. メニューバー → 設定で「キー監視を再接続」を押します。必要なアクセスが不足している場合はmacOSの許可確認が表示されます。
+2. 「一覧を開く（動作確認）」で、キー操作を使わずに一覧を表示できるか確認します。
+3. 状態欄のウィンドウ数とショートカット受信回数を確認します。0.2.1では監視ハンドルだけで「待機中」と表示せず、実際の登録内容も調べます。セキュア入力中・一時停止中・ウィンドウ取得失敗も区別します。
+4. キーを押しても受信回数が0のままの場合は、入力監視の設定を確認します。解消しない場合は「診断情報をコピー」の内容で調査できます。
+
+診断情報にはOS・アプリのバージョン、アプリの場所（ホームは `~` に置換）、権限、キー監視の状態、取得ウィンドウ数、同時起動数を含みます。入力した文字、ウィンドウ名、画像は含みません。コピーするだけで自動送信は行いません。
 
 ## Windowsとの相違点
 
@@ -110,7 +119,9 @@ A native macOS window switcher inspired by Windows 11 Alt+Tab. Hold Command or O
 
 Version 0.2.0 adds Sparkle automatic updates, with signed feeds and archives verified using Ed25519 before extraction. Checks run at launch and on a daily schedule, with background downloads and installation on quit. Settings can disable automatic checks or downloads; the menu also provides "Check for Updates…". Version 0.1.x users must update manually once. Updates contact GitHub; screen previews are never uploaded.
 
-Requires macOS 14+. Downloads are Universal for Intel and Apple Silicon. v0.2.0 is **ad-hoc signed and not notarized**; see the [installation guide](docs/INSTALL.md) for first launch and permissions. Accessibility permissions may need to be removed and re-added after an update. This is an independent implementation; macOS permissions, Spaces, protected previews and browser tab integrations differ from Windows. See the Japanese section above for the full limitations.
+Version 0.2.1 improves keyboard monitor recovery and adds Reconnect Shortcuts, Open Window List, and Copy Diagnostics in Settings. The status distinguishes monitoring, actual received shortcut presses, Secure Input, and missing windows. If shortcuts remain unresponsive, use these controls to isolate the issue; diagnostics contain no typed text, window titles or images and are not uploaded automatically.
+
+Requires macOS 14+. Downloads are Universal for Intel and Apple Silicon. v0.2.1 is **ad-hoc signed and not notarized**; see the [installation guide](docs/INSTALL.md) for first launch and permissions. Accessibility permissions may need to be removed and re-added after an update. This is an independent implementation; macOS permissions, Spaces, protected previews and browser tab integrations differ from Windows. See the Japanese section above for the full limitations.
 
 ## 参考 / References
 

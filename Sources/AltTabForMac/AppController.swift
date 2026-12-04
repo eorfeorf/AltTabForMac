@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import SwitcherCore
+import Carbon
 
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMenuItemValidation {
@@ -97,11 +98,72 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMe
 
     private func checkPermissions() {
         if AXIsProcessTrusted() {
-            if !keyboard.isRunning { _ = keyboard.start(); catalog.refresh() }
+            if !keyboard.isRunning { cancel(); _ = keyboard.start(); catalog.refresh() }
         } else if keyboard.isRunning {
             cancel()
             keyboard.stop()
         }
+    }
+
+    private func runtimeStatus() -> (text: String, healthy: Bool) {
+        if !AXIsProcessTrusted() { return (L("アクセシビリティが未許可です", "Accessibility is not allowed"), false) }
+        if !keyboard.enabled { return (L("ウィンドウ切り替えは一時停止中です", "Window switching is paused"), false) }
+        if IsSecureEventInputEnabled() {
+            return (L("セキュア入力中のため、macOSがキー監視を制限しています", "macOS is restricting shortcuts while Secure Input is active"), false)
+        }
+        if !keyboard.isRunning {
+            return (L("キー監視を開始できません。「キー監視を再接続」を試してください", "Keyboard monitoring could not start. Try Reconnect Shortcuts"), false)
+        }
+        if catalog.windows.isEmpty {
+            return (catalog.isRefreshing ? L("ウィンドウを取得中です", "Loading windows") : L("対象ウィンドウを取得できていません", "No switchable windows were found"), false)
+        }
+        return (L("監視稼働・\(catalog.windows.count)ウィンドウ・ショートカット受信\(keyboard.receivedShortcutCount)回", "Monitor active · \(catalog.windows.count) windows · \(keyboard.receivedShortcutCount) shortcut presses received"), true)
+    }
+
+    private func diagnosticReport() -> String {
+        let data: [String: Any] = [
+            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "dev",
+            "appPath": Bundle.main.bundlePath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+            "macOS": ProcessInfo.processInfo.operatingSystemVersionString,
+            "accessibility": AXIsProcessTrusted(), "listenEventAccess": CGPreflightListenEventAccess(),
+            "postEventAccess": CGPreflightPostEventAccess(), "screenRecording": CGPreflightScreenCaptureAccess(),
+            "secureInput": IsSecureEventInputEnabled(), "keyboardMonitorRunning": keyboard.isRunning,
+            "eventMask": keyboard.eventMask.map { String($0) } ?? "unknown",
+            "lastMonitorError": keyboard.lastError ?? "none", "reconnections": keyboard.recoveryCount,
+            "shortcutPressesReceived": keyboard.receivedShortcutCount, "switchingEnabled": keyboard.enabled,
+            "replaceCommandTab": keyboard.replaceCommandTab, "windowCount": catalog.windows.count,
+            "windowRefreshInProgress": catalog.isRefreshing,
+            "runningCopies": NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").count
+        ]
+        guard let json = try? JSONSerialization.data(withJSONObject: data, options: [.prettyPrinted, .sortedKeys]) else { return "{}" }
+        return String(decoding: json, as: UTF8.self)
+    }
+
+    private func reconnectShortcuts() {
+        cancel()
+        guard AXIsProcessTrusted() else { return }
+        // Only an explicit repair action may request OS access. The periodic
+        // watchdog never prompts or changes the user's permission settings.
+        if !CGPreflightPostEventAccess() { _ = CGRequestPostEventAccess() }
+        _ = keyboard.reconnect()
+        if !keyboard.isRunning && !CGPreflightListenEventAccess() {
+            _ = CGRequestListenEventAccess()
+            _ = keyboard.reconnect()
+        }
+        catalog.refresh()
+    }
+
+    private func openSwitcherFromSettings() {
+        guard !catalog.windows.isEmpty else {
+            catalog.refresh()
+            let alert = NSAlert()
+            alert.messageText = L("対象ウィンドウを取得できていません", "No switchable windows were found")
+            alert.informativeText = L("他のアプリのウィンドウを開いてから再度お試しください。解消しない場合は診断情報をコピーしてください。", "Open a window in another app and try again. Copy diagnostics if the issue persists.")
+            alert.runModal()
+            return
+        }
+        settings?.window?.orderOut(nil)
+        keyboard.openManually()
     }
 
     private func handle(_ command: SwitcherCommand) {
@@ -257,6 +319,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSMe
                 self.catalog.refresh()
             }
             settings.keyboardIsRunning = { [weak self] in self?.keyboard.isRunning == true && self?.keyboard.enabled == true }
+            settings.runtimeStatus = { [weak self] in self?.runtimeStatus() ?? ("", false) }
+            settings.onReconnect = { [weak self] in self?.reconnectShortcuts() }
+            settings.onShowSwitcher = { [weak self] in self?.openSwitcherFromSettings() }
+            settings.diagnosticReport = { [weak self] in self?.diagnosticReport() ?? "{}" }
             self.settings = settings
         }
         settings?.show()

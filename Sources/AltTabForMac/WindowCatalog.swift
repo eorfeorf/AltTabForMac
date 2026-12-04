@@ -46,6 +46,7 @@ final class WindowCatalog {
     private var recency: [String: UInt64] = [:]
     private var clock: UInt64 = 0
     private var refreshing = false
+    var isRefreshing: Bool { refreshing }
     private var pendingRefresh = false
     private var observers: [pid_t: AXObserver] = [:]
     private var workspaceTokens: [NSObjectProtocol] = []

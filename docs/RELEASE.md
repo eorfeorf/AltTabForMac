@@ -1,16 +1,18 @@
-自動アップデート機能を追加しました。
+キー監視の復旧処理と診断機能を改善しました。
 
 **対応: macOS 14以降 / Apple Silicon・Intel共通（Universal）**
 
-- **Sparkle 2による自動更新**。起動時と通常1日ごとに更新を確認し、バックグラウンドで取得してアプリ終了時に適用します。
-- メニューバーに「アップデートを確認…」を追加しました。
-- 設定画面から自動確認と自動ダウンロードを切り替えられます。
-- 更新ファイルと配信情報をEd25519で署名し、検証してから適用します。
-- 権限付与や更新後の再許可について設定画面の案内を改善しました。小さい画面では設定をスクロールできます。
+- 無効・停止したキー監視ハンドルを再利用し続ける処理を修正し、再開できない場合は新しく作り直します。
+- OSに登録されたイベントにキーの押下・解放が含まれていない場合は、稼働中として扱わないようにしました。
+- 設定に「キー監視を再接続」「一覧を開く（動作確認）」「診断情報をコピー」を追加しました。
+- 従来の「待機中」を、ウィンドウ数・ショートカット受信回数・セキュア入力・一時停止・取得失敗を区別する表示に変更しました。
+- 診断情報には入力した文字、ウィンドウ名、画像は含みません。自動送信も行いません。
+
+「許可済み」「待機中」なのに反応しない場合は、更新後に「キー監視を再接続」を試してください。解消しなければ「診断情報をコピー」の内容で、受信とウィンドウ取得のどちらで止まっているか調査できます。
 
 ### 更新方法
 
-**v0.1.xには自動更新がないため、今回だけ手動で更新してください。** 旧版を終了し、`.dmg` を開いてApplications内のアプリを新しい版に置き換え、起動します。ZIPも利用できます。アドホック署名はビルドごとに変わるため、権限が反映されない場合はアクセシビリティの一覧からアプリを削除して再追加し、再起動してください。
+v0.2.0からはメニューバーの「アップデートを確認…」で更新できます。v0.1.xからは手動で更新してください。旧版を終了し、`.dmg` を開いてApplications内のアプリを新しい版に置き換え、起動する方法も利用できます。アドホック署名のため、権限が反映されない場合はアクセシビリティの一覧からアプリを削除して再追加し、再起動してください。
 
 Option+TabとCommand+Tabにはアクセシビリティ権限が必要です。未許可の場合は設定画面で案内します。自動更新の確認はGitHubへ接続します。サムネイルの外部送信やシステムプロファイルの送信は行いません。
 
@@ -24,8 +26,8 @@ Windows 11を参考にした独立実装です。Windowsと全機能・全ピク
 
 ### English
 
-Adds automatic updates using Sparkle 2: signed feeds and archives, checks at launch and on a daily schedule, background downloading, and installation on quit. A "Check for Updates…" menu item and update preferences are included.
+Improves keyboard-monitor recovery: invalid or unrecoverable taps are recreated, and a tap without the required keyboard events is not reported as running. Settings adds Reconnect Shortcuts, Open Window List, and Copy Diagnostics, with actual window and received-shortcut counts and distinct Secure Input/paused states.
 
-**Update manually once from 0.1.x**, then future releases can update in the app. Quit the previous version, replace the app in Applications, launch it, and check Accessibility permission. Ad-hoc updates may require removing and re-adding Accessibility access. Universal for Apple Silicon and Intel; requires macOS 14+. **Ad-hoc signed; not notarized.** Update checks contact GitHub; previews and system profiles are not uploaded.
+Update in-app from 0.2.0, or manually from 0.1.x. If shortcuts remain unresponsive, use Reconnect Shortcuts and copy diagnostics for investigation. Typed text, window titles and images are excluded; diagnostics are never automatically uploaded. Universal for Apple Silicon and Intel; requires macOS 14+. **Ad-hoc signed; not notarized.** Updates may require removing and re-adding Accessibility access.
 
 Verify downloads using `shasum -a 256 -c SHA256SUMS.txt` in the directory containing the downloaded ZIP and DMG.

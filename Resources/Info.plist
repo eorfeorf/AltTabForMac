@@ -7,8 +7,8 @@
   <key>CFBundleName</key><string>AltTabForMac</string>
   <key>CFBundleDisplayName</key><string>AltTabForMac</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>3</string>
+  <key>CFBundleShortVersionString</key><string>0.2.1</string>
+  <key>CFBundleVersion</key><string>4</string>
   <key>SUFeedURL</key><string>https://github.com/eorfeorf/AltTabForMac/releases/latest/download/appcast.xml</string>
   <key>SUPublicEDKey</key><string>az7jizSQBuHoxL4UgR5PW7vE+AxsVRcp0HTLafp1EE4=</string>
   <key>SUEnableAutomaticChecks</key><true/>

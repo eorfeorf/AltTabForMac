@@ -5,6 +5,20 @@ import ApplicationServices
 
 final class NativeIntegrationTests: XCTestCase {
     @MainActor
+    func testNativeKeyboardTapRegistersAllEventsAndReconnects() throws {
+        guard ProcessInfo.processInfo.environment["ALTTAB_RUN_NATIVE_TESTS"] == "1", AXIsProcessTrusted() else {
+            throw XCTSkip("Opt-in native test needs Accessibility permission")
+        }
+        let monitor = KeyboardMonitor()
+        defer { monitor.stop() }
+        XCTAssertTrue(monitor.start())
+        let mask = try XCTUnwrap(monitor.eventMask)
+        XCTAssertEqual(mask & NativeKeyboardTap.requiredMask, NativeKeyboardTap.requiredMask)
+        XCTAssertTrue(monitor.reconnect())
+        XCTAssertTrue(monitor.isRunning)
+    }
+
+    @MainActor
     func testCatalogFocusRestoreCloseAndPreviewOnDisposableWindows() async throws {
         guard ProcessInfo.processInfo.environment["ALTTAB_RUN_NATIVE_TESTS"] == "1" else {
             throw XCTSkip("Opt in with scripts/test-native.sh; requires a logged-in Mac and OS permissions.")

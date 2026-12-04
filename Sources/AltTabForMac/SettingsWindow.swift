@@ -27,6 +27,10 @@ final class SettingsWindow: NSWindowController {
     var onPermissionsChanged: (() -> Void)?
     var onPreferencesChanged: (() -> Void)?
     var keyboardIsRunning: (() -> Bool)?
+    var runtimeStatus: (() -> (text: String, healthy: Bool))?
+    var onReconnect: (() -> Void)?
+    var onShowSwitcher: (() -> Void)?
+    var diagnosticReport: (() -> String)?
     private let updates: UpdateService?
     private var updateButton: ActionButton?
 
@@ -107,6 +111,7 @@ final class SettingsWindow: NSWindowController {
                                   status: accessibilityStatus) {
             let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
             _ = AXIsProcessTrustedWithOptions(options)
+            if !CGPreflightPostEventAccess() { _ = CGRequestPostEventAccess() }
             Self.openPrivacy("Privacy_Accessibility")
         }
         let screenRow = permissionRow(title: L("2. 画面収録", "2. Screen Recording"),
@@ -187,6 +192,25 @@ final class SettingsWindow: NSWindowController {
         updateButton.isEnabled = updates?.canCheckForUpdates == true
         self.updateButton = updateButton
         engineStatus.font = .systemFont(ofSize: 12, weight: .medium)
+        engineStatus.lineBreakMode = .byWordWrapping
+        engineStatus.maximumNumberOfLines = 3
+        engineStatus.usesSingleLineMode = false
+        let reconnect = ActionButton(L("キー監視を再接続", "Reconnect Shortcuts")) { [weak self] in
+            self?.onReconnect?(); self?.updateStatus()
+        }
+        let showSwitcher = ActionButton(L("一覧を開く（動作確認）", "Open Window List")) { [weak self] in self?.onShowSwitcher?() }
+        let copyDiagnostics = ActionButton(L("診断情報をコピー", "Copy Diagnostics")) { [weak self] in
+            guard let report = self?.diagnosticReport?() else { return }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(report, forType: .string)
+        }
+        let repairs = NSStackView(views: [reconnect, showSwitcher, copyDiagnostics])
+        repairs.orientation = .horizontal
+        repairs.spacing = 8
+        let inputSettings = ActionButton(L("入力監視の設定を開く", "Open Input Monitoring Settings")) {
+            _ = CGRequestListenEventAccess()
+            Self.openPrivacy("Privacy_ListenEvent")
+        }
         let restart = ActionButton(L("アプリを再起動", "Restart App")) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
@@ -194,7 +218,7 @@ final class SettingsWindow: NSWindowController {
             do { try process.run(); NSApp.terminate(nil) }
             catch { NSSound.beep() }
         }
-        let footer = NSStackView(views: [engineStatus, NSView(), restart])
+        let footer = NSStackView(views: [NSView(), restart])
         footer.orientation = .horizontal
         let content = NSStackView(views: [
             header, line(), axRow, screenRow,
@@ -203,7 +227,9 @@ final class SettingsWindow: NSWindowController {
             label(L("オフにするとCommand+TabはmacOS標準に戻ります。Option+Tabは常に使えます。", "Turn off to restore macOS Command+Tab. Option+Tab remains available."), size: 11, color: .secondaryLabelColor),
             themeRow, space, login, line(), autoCheck, autoInstall, updateButton,
             label(L("サムネイルはメモリ内で処理します。更新確認はGitHubに接続します。", "Previews stay in memory. Update checks connect to GitHub."), size: 11, color: .secondaryLabelColor),
-            line(), footer
+            line(), engineStatus, repairs, inputSettings,
+            label(L("許可済みでも受信回数が増えない場合は入力監視を確認してください。診断情報にはウィンドウ名や画像は含みません。", "If received presses stay at zero, check Input Monitoring. Diagnostics contain no window titles or images."), size: 11, color: .secondaryLabelColor),
+            footer
         ])
         content.orientation = .vertical
         content.alignment = .leading
@@ -215,7 +241,7 @@ final class SettingsWindow: NSWindowController {
             content.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -28),
             content.topAnchor.constraint(equalTo: root.topAnchor, constant: 26)
         ])
-        for view in [axRow, screenRow, footer] { view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
+        for view in [axRow, screenRow, engineStatus, footer] { view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
         for view in content.arrangedSubviews where view is NSBox { view.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true }
         root.layoutSubtreeIfNeeded()
         let fittingHeight = content.fittingSize.height + 52
@@ -251,6 +277,11 @@ final class SettingsWindow: NSWindowController {
         for (label, granted) in [(accessibilityStatus, AXIsProcessTrusted()), (screenStatus, CGPreflightScreenCaptureAccess())] {
             label.stringValue = granted ? L("許可済み", "Allowed") : L("未許可", "Not allowed")
             label.textColor = granted ? .systemGreen : .secondaryLabelColor
+        }
+        if let status = runtimeStatus?() {
+            engineStatus.stringValue = "● " + status.text
+            engineStatus.textColor = status.healthy ? .systemGreen : .systemOrange
+            return
         }
         let running = keyboardIsRunning?() == true
         let shortcut = UserDefaults.standard.bool(forKey: "replaceCommandTab") ? "Command / Option + Tab" : "Option + Tab"

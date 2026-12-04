@@ -19,6 +19,14 @@ Without screen recording, window switching still works using app icons.
 Restart the app if permission changes do not take effect.
 Settings are available from the menu bar. Launch at login is optional.
 
+If permissions are allowed but shortcuts still do not work, use Reconnect
+Shortcuts in Settings. Review any macOS permission prompt that appears.
+Open Window List bypasses the shortcut so you can test window enumeration.
+The status shows window counts and received shortcut presses. If the press
+count stays at zero, check Input Monitoring. Copy Diagnostics provides version,
+permission and monitor state without typed text, window titles or images.
+Diagnostics are copied to the clipboard and are never uploaded automatically.
+
 Command + Tab or Option (Alt) + Tab: cycle windows; release the starting modifier to switch.
 Command / Option + Shift + Tab: cycle backwards.
 Control + Command / Option + Tab: keep the switcher open, use arrows and Enter.
